@@ -16,7 +16,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-PERIYOT = {"1g": "5d", "1h": "1mo", "1a": "3mo", "3a": "6mo", "1y": "2y"}
+PERIYOT = {"1g": "5d", "1h": "1mo", "1a": "1mo", "3a": "3mo", "1y": "1y"}
+SON_GUN = {"1g": 2, "1h": 6}
 
 SAYFA = r"""<!DOCTYPE html>
 <html lang="tr"><head><meta charset="utf-8">
@@ -188,7 +189,10 @@ def ana_sayfa():
 def hisse_getir(sembol: str, donem: str = "1a"):
     try:
         ticker = yf.Ticker(f"{sembol.upper()}.IS")
-        hist = ticker.history(period=PERIYOT.get(donem, "3mo")).dropna()
+        hist = ticker.history(period=PERIYOT.get(donem, "1mo")).dropna()
+
+        if donem in SON_GUN:
+            hist = hist.tail(SON_GUN[donem])
 
         if hist.empty:
             raise HTTPException(status_code=404, detail="Veri bulunamadi")
