@@ -5,6 +5,7 @@ import requests
 import yfinance as yf
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
 
 app = FastAPI(title="Finans Takip API")
 
@@ -17,10 +18,170 @@ app.add_middleware(
 
 PERIYOT = {"1g": "5d", "1h": "1mo", "1a": "3mo", "3a": "6mo", "1y": "2y"}
 
+SAYFA = r"""<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finans Takip</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,Helvetica,Arial,sans-serif;background:#0f172a;color:#e2e8f0;padding:14px}
+h1{font-size:22px;margin:6px 0 14px;text-align:center}
+.tabs{display:flex;gap:8px;margin-bottom:12px}
+.tab{flex:1;padding:12px 4px;border-radius:12px;border:1px solid #334155;background:#1e293b;color:#cbd5e1;font-size:15px}
+.tab.on{background:#2563eb;color:#fff;border-color:#2563eb}
+.kutu{position:relative;margin-bottom:12px}
+input{width:100%;padding:14px;border-radius:12px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:16px}
+#menu{display:none;position:absolute;left:0;right:0;top:54px;z-index:5;background:#1e293b;border:1px solid #475569;border-radius:12px;max-height:260px;overflow-y:auto}
+.item{padding:13px 14px;border-bottom:1px solid #334155;font-size:15px}
+#donemler{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.d{padding:10px 14px;border-radius:10px;border:1px solid #334155;background:#1e293b;color:#cbd5e1;font-size:14px}
+.d.on{background:#2563eb;color:#fff;border-color:#2563eb}
+.baslik{background:#1d4ed8;border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:17px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.kart{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:12px}
+.kart small{color:#94a3b8;display:block;margin-bottom:4px}
+.kart b{font-size:19px}
+.yesil{color:#4ade80}.kirmizi{color:#f87171}
+.panel{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:12px;margin-bottom:12px}
+.mut{color:#94a3b8;font-size:13px}
+.uyari{background:#7f1d1d;border-radius:12px;padding:12px;margin-bottom:12px}
+.not{background:#78350f;border-radius:12px;padding:12px;font-size:13px;margin-top:8px}
+</style></head><body>
+<h1>Finans Takip</h1>
+<div class="tabs">
+<button class="tab on" data-t="hisse">Hisse (BIST)</button>
+<button class="tab" data-t="doviz">Döviz</button>
+<button class="tab" data-t="altin">Altın</button>
+</div>
+<div class="kutu"><input id="ara" placeholder="Hisse ara (örn: THYAO)" autocomplete="off"><div id="menu"></div></div>
+<div id="donemler">
+<button class="d" data-d="1g">1 Gün</button>
+<button class="d" data-d="1h">1 Hafta</button>
+<button class="d on" data-d="1a">1 Ay</button>
+<button class="d" data-d="3a">3 Ay</button>
+<button class="d" data-d="1y">1 Yıl</button>
+</div>
+<div id="sonuc"><p class="mut">Yukarıdan bir hisse arayın veya seçin.</p></div>
+<script>
+const HISSELER="THYAO|Türk Hava Yolları;GARAN|Garanti BBVA;AKBNK|Akbank;ASELS|Aselsan;BIMAS|BİM Mağazalar;EREGL|Ereğli Demir Çelik;KCHOL|Koç Holding;SAHOL|Sabancı Holding;TUPRS|Tüpraş;SISE|Şişecam;PGSUS|Pegasus;TCELL|Turkcell;YKBNK|Yapı Kredi;ISCTR|İş Bankası C;FROTO|Ford Otosan;ARCLK|Arçelik;TOASO|Tofaş;HEKTS|Hektaş;KOZAL|Koza Altın;VAKBN|VakıfBank;HALKB|Halkbank;ISGYO|İş GYO;ISMEN|İş Yatırım Menkul;TTKOM|Türk Telekom;OTKAR|Otokar;TTRAK|Türk Traktör;ENKAI|Enka İnşaat;ULKER|Ülker Bisküvi;MGROS|Migros;SOKM|Şok Marketler;TAVHL|TAV Havalimanları;DOAS|Doğuş Otomotiv;CCOLA|Coca-Cola İçecek;AEFES|Anadolu Efes;KOZAA|Koza Anadolu Metal;VESTL|Vestel;VESBE|Vestel Beyaz Eşya;ALARK|Alarko Holding;AKSA|Aksa Akrilik;AKSEN|Aksa Enerji;AGHOL|AG Anadolu Grubu;ASTOR|Astor Enerji;BRSAN|Borusan Boru;BRYAT|Borusan Yatırım;CIMSA|Çimsa;CANTE|Çan2 Termik;DOHOL|Doğan Holding;ECILC|Eczacıbaşı İlaç;EKGYO|Emlak Konut GYO;ENJSA|Enerjisa;EUPWR|Europower Enerji;GUBRF|Gübre Fabrikaları;GESAN|Girişim Elektrik;GWIND|Galata Wind;IPEKE|İpek Doğal Enerji;KARSN|Karsan Otomotiv;KONTR|Kontrolmatik;KORDS|Kordsa Teknik;MAVI|Mavi Giyim;MPARK|MLP Sağlık;ODAS|Odaş Elektrik;OYAKC|Oyak Çimento;PETKM|Petkim;PENTA|Penta Teknoloji;QUAGR|QUA Granite;REEDR|Reeder Teknoloji;SASA|Sasa Polyester;SMRTG|Smart Güneş Enerjisi;TABGD|Tab Gıda;TATEN|Tatenerji;TKFEN|Tekfen Holding;TSKB|TSKB;TURSG|Türkiye Sigorta;ZOREN|Zorlu Enerji;YEOTK|Yeo Teknoloji;BTCIM|Batı Çimento;SKBNK|Şekerbank;SARKY|Sarkuysan".split(";").map(s=>{const p=s.split("|");return {k:p[0],a:p[1]}});
+const DOVIZ=[["USD","Amerikan Doları"],["EUR","Euro"],["GBP","İngiliz Sterlini"],["CHF","İsviçre Frangı"],["JPY","Japon Yeni"]].map(x=>({k:x[0],a:x[1]}));
+const ALTIN=[["gram","Gram Altın"],["ceyrek","Çeyrek Altın"],["yarim","Yarım Altın"],["tam","Tam Altın"],["ons","Ons Altın (USD)"]].map(x=>({k:x[0],a:x[1]}));
+let sekme="hisse",donem="1a",secili=null;
+const $=id=>document.getElementById(id);
+const fmt=(n,d=2)=>Number(n).toLocaleString("tr-TR",{minimumFractionDigits:d,maximumFractionDigits:d});
 
-@app.get("/")
+function liste(){return sekme==="hisse"?HISSELER:sekme==="doviz"?DOVIZ:ALTIN;}
+function menuCiz(q){
+  q=(q||"").toLocaleUpperCase("tr-TR");
+  const l=liste().filter(x=>x.k.toUpperCase().includes(q)||x.a.toLocaleUpperCase("tr-TR").includes(q));
+  $("menu").innerHTML=l.length?l.map(x=>`<div class="item" data-k="${x.k}"><b>${x.k}</b> — ${x.a}</div>`).join(""):"<div class='item'>Sonuç bulunamadı</div>";
+}
+function sekmeDegistir(t){
+  sekme=t;secili=null;
+  document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("on",b.dataset.t===t));
+  $("ara").value="";
+  $("ara").placeholder=t==="hisse"?"Hisse ara (örn: THYAO)":t==="doviz"?"Döviz seç":"Altın seç";
+  $("donemler").style.display=t==="hisse"?"flex":"none";
+  $("sonuc").innerHTML="<p class='mut'>Yukarıdan seçim yapın.</p>";
+  $("menu").style.display="none";
+}
+function rsiHesapla(c){
+  const n=Math.min(14,c.length-1);if(n<1)return null;
+  let k=0,z=0;
+  for(let i=c.length-n;i<c.length;i++){const f=c[i]-c[i-1];if(f>0)k+=f;else z-=f;}
+  if(z===0)return 100;
+  return 100-100/(1+(k/n)/(z/n));
+}
+function grafik(v){
+  const W=340,H=160,p=6;
+  const c=v.map(x=>x.kapanis);
+  const mn=Math.min(...c),mx=Math.max(...c);
+  const pts=c.map((y,i)=>(p+i*(W-2*p)/Math.max(1,c.length-1))+","+(H-p-(y-mn)/((mx-mn)||1)*(H-2*p))).join(" ");
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%"><polyline fill="none" stroke="#3b82f6" stroke-width="2" points="${pts}"/></svg>
+  <div class="mut" style="display:flex;justify-content:space-between"><span>${v[0].tarih}</span><span>${v[v.length-1].tarih}</span></div>`;
+}
+function hisseGoster(d){
+  const renk=d.degisim>=0?"yesil":"kirmizi";
+  const isaret=d.degisim>=0?"▲":"▼";
+  const c=d.tarihsel_veri.map(x=>x.kapanis);
+  const rsi=rsiHesapla(c);
+  const son7=c.slice(-7);
+  const ma7=son7.reduce((a,b)=>a+b,0)/son7.length;
+  const konum=d.en_yuksek===d.en_dusuk?50:(d.guncel_fiyat-d.en_dusuk)/(d.en_yuksek-d.en_dusuk)*100;
+  let rsiYazi="Nötr bölge";
+  if(rsi!==null&&rsi>=70)rsiYazi="Aşırı alım bölgesi";
+  if(rsi!==null&&rsi<=30)rsiYazi="Aşırı satım bölgesi";
+  $("sonuc").innerHTML=`
+  <div class="baslik"><b>${d.sembol}</b> — ${secili.a}</div>
+  <div class="grid">
+   <div class="kart"><small>Güncel Fiyat</small><b>₺${fmt(d.guncel_fiyat)}</b><div class="${renk}">${isaret} %${fmt(d.degisim_yuzde)}</div></div>
+   <div class="kart"><small>Açılış (dönem başı)</small><b>₺${fmt(d.acilis)}</b></div>
+   <div class="kart"><small>Kapanış</small><b>₺${fmt(d.kapanis)}</b></div>
+   <div class="kart"><small>Ortalama</small><b>₺${fmt(d.ortalama)}</b></div>
+   <div class="kart"><small>En Yüksek</small><b>₺${fmt(d.en_yuksek)}</b></div>
+   <div class="kart"><small>En Düşük</small><b>₺${fmt(d.en_dusuk)}</b></div>
+  </div>
+  <div class="panel"><b>Fiyat Grafiği</b>${grafik(d.tarihsel_veri)}</div>
+  <div class="panel"><b>Teknik Göstergeler</b>
+   <p>RSI: <b>${rsi===null?"-":fmt(rsi,1)}</b> — ${rsiYazi}</p>
+   <p>Kısa vadeli trend: fiyat son 7 günlük ortalamanın <b>${d.guncel_fiyat>ma7?"üzerinde":"altında"}</b></p>
+   <p>Dönem aralığındaki konum: <b>%${fmt(konum,0)}</b> <span class="mut">(0 = dip, 100 = zirve)</span></p>
+   <div class="not">Bu göstergeler geçmiş fiyatlara dayanan istatistiklerdir, yatırım tavsiyesi değildir. RSI 70 üstü sık "pahalı", 30 altı sık "ucuz" diye yorumlanır, ama fiyatın bundan sonra ne yapacağını garanti etmez.</div>
+  </div>
+  <p class="mut">Veri Yahoo Finance'ten gelir, borsa verisi gecikmeli olabilir.</p>`;
+}
+function dovizGoster(d){
+  let kur=d.kur,etiket=d.birim;
+  if(d.kod==="JPY"){kur=kur*100;etiket="100 JPY/TRY";}
+  $("sonuc").innerHTML=`
+  <div class="baslik"><b>${d.kod}</b> — ${secili.a}</div>
+  <div class="grid"><div class="kart"><small>${etiket}</small><b>₺${fmt(kur,4)}</b></div>
+  <div class="kart"><small>Son güncelleme</small><b>${d.son_guncelleme}</b></div></div>
+  <p class="mut">Kur günlük güncellenir, gün içi anlık oynamaz. Döviz için geçmiş grafiği henüz yok.</p>`;
+}
+function altinGoster(d){
+  $("sonuc").innerHTML=`
+  <div class="baslik"><b>${secili.a}</b></div>
+  <div class="grid"><div class="kart"><small>Fiyat</small><b>${fmt(d.deger)} ${d.birim==="USD"?"$":"₺"}</b></div></div>`;
+}
+async function getir(){
+  if(!secili)return;
+  $("sonuc").innerHTML="<p class='mut'>Yükleniyor... İlk açılışta 30-60 saniye sürebilir.</p>";
+  const url=sekme==="hisse"?`/api/hisse/${secili.k}?donem=${donem}`:sekme==="doviz"?`/api/doviz/${secili.k}`:`/api/altin/${secili.k}`;
+  try{
+    const r=await fetch(url);
+    const d=await r.json();
+    if(!r.ok){
+      if(sekme==="altin"&&r.status===501)throw new Error("Altın verisi için goldapi.io API anahtarı gerekiyor. Anahtarı henüz eklemedik.");
+      throw new Error(d.detail||"Bir hata oluştu");
+    }
+    if(sekme==="hisse")hisseGoster(d);else if(sekme==="doviz")dovizGoster(d);else altinGoster(d);
+  }catch(e){
+    $("sonuc").innerHTML=`<div class="uyari">${e.message}</div>`;
+  }
+}
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>sekmeDegistir(b.dataset.t));
+document.querySelectorAll(".d").forEach(b=>b.onclick=()=>{
+  donem=b.dataset.d;
+  document.querySelectorAll(".d").forEach(x=>x.classList.toggle("on",x===b));
+  getir();
+});
+$("ara").addEventListener("focus",()=>{menuCiz($("ara").value);$("menu").style.display="block";});
+$("ara").addEventListener("input",()=>{menuCiz($("ara").value);$("menu").style.display="block";});
+$("menu").addEventListener("click",e=>{
+  const el=e.target.closest(".item");
+  if(!el||!el.dataset.k)return;
+  secili=liste().find(x=>x.k===el.dataset.k);
+  $("ara").value=secili.k+" - "+secili.a;
+  $("menu").style.display="none";
+  getir();
+});
+</script></body></html>"""
+
+
+@app.get("/", response_class=HTMLResponse)
 def ana_sayfa():
-    return {"mesaj": "Finans Takip API calisiyor", "dokuman": "/docs"}
+    return SAYFA
 
 
 @app.get("/api/hisse/{sembol}")
