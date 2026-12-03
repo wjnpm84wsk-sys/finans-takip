@@ -27,7 +27,7 @@ def ana_sayfa():
 def hisse_getir(sembol: str, donem: str = "1a"):
     try:
         ticker = yf.Ticker(f"{sembol.upper()}.IS")
-        hist = ticker.history(period=PERIYOT.get(donem, "3mo"))
+        hist = ticker.history(period=PERIYOT.get(donem, "3mo")).dropna()
 
         if hist.empty:
             raise HTTPException(status_code=404, detail="Veri bulunamadi")
