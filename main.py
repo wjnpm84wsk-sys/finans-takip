@@ -177,7 +177,7 @@ $("menu").addEventListener("click",e=>{
   $("menu").style.display="none";
   getir();
 });
-</script><section id="gecmis" style="max-width:720px;margin:24px auto;padding:16px;background:#fff;color:#111;border-radius:12px;border:1px solid #ddd">
+</script><style>#gecmis{background:#1e293b!important;color:#e2e8f0!important;border-color:#334155!important}</style><script>(function(){function g(){var t=document.querySelector(".tab.on"),s=document.getElementById("gecmis");if(s)s.style.display=(t&&t.textContent.indexOf("Döviz")>=0)?"":"none";}document.querySelectorAll(".tab").forEach(function(b){b.addEventListener("click",function(){setTimeout(g,0)})});window.addEventListener("load",g);})();</script><section id="gecmis" style="max-width:720px;margin:24px auto;padding:16px;background:#fff;color:#111;border-radius:12px;border:1px solid #ddd">
 <h2 style="margin:0 0 12px;font-size:18px">Döviz Geçmişi</h2>
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
 <select id="g-kod" style="padding:8px;border-radius:8px;border:1px solid #ccc;font-size:15px">
