@@ -177,6 +177,81 @@ $("menu").addEventListener("click",e=>{
   $("menu").style.display="none";
   getir();
 });
+</script><section id="gecmis" style="max-width:720px;margin:24px auto;padding:16px;background:#fff;color:#111;border-radius:12px;border:1px solid #ddd">
+<h2 style="margin:0 0 12px;font-size:18px">Döviz Geçmişi</h2>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+<select id="g-kod" style="padding:8px;border-radius:8px;border:1px solid #ccc;font-size:15px">
+<option>USD</option><option>EUR</option><option>GBP</option><option>CHF</option><option>JPY</option>
+</select>
+<button data-p="haftalik" style="padding:8px 12px;border-radius:8px;border:1px solid #ccc;background:#fff;font-size:15px">Haftalık</button>
+<button data-p="aylik" style="padding:8px 12px;border-radius:8px;border:1px solid #ccc;background:#fff;font-size:15px">Aylık</button>
+<button data-p="yillik" style="padding:8px 12px;border-radius:8px;border:1px solid #ccc;background:#fff;font-size:15px">Yıllık</button>
+</div>
+<div id="g-ozet" style="font-size:15px;margin-bottom:8px"></div>
+<div id="g-grafik"></div>
+</section>
+<script>
+(function(){
+var periyot="haftalik";
+var kodSel=document.getElementById("g-kod");
+var btns=document.querySelectorAll("#gecmis [data-p]");
+var ozet=document.getElementById("g-ozet");
+var graf=document.getElementById("g-grafik");
+
+function secili(){
+  btns.forEach(function(b){
+    var a=b.getAttribute("data-p")===periyot;
+    b.style.background=a?"#0d6efd":"#fff";
+    b.style.color=a?"#fff":"#111";
+  });
+}
+
+function ciz(d){
+  var v=d.veri,W=680,H=260,L=56,R=12,T=14,B=30;
+  var k=v.map(function(x){return x.kur});
+  var min=Math.min.apply(null,k),max=Math.max.apply(null,k);
+  if(min===max){min-=1;max+=1;}
+  var n=Math.max(v.length-1,1);
+  var pts=v.map(function(x,i){
+    return [L+i*(W-L-R)/n, T+(1-(x.kur-min)/(max-min))*(H-T-B)];
+  });
+  var yol=pts.map(function(p,i){return (i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1)}).join(" ");
+  var renk=d.degisim>=0?"#16a34a":"#dc2626";
+  var s='<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto">';
+  s+='<line x1="'+L+'" y1="'+T+'" x2="'+(W-R)+'" y2="'+T+'" stroke="#eee"/>';
+  s+='<line x1="'+L+'" y1="'+(H-B)+'" x2="'+(W-R)+'" y2="'+(H-B)+'" stroke="#eee"/>';
+  s+='<text x="'+(L-6)+'" y="'+(T+4)+'" text-anchor="end" font-size="12" fill="#666">'+max.toFixed(2)+'</text>';
+  s+='<text x="'+(L-6)+'" y="'+(H-B+4)+'" text-anchor="end" font-size="12" fill="#666">'+min.toFixed(2)+'</text>';
+  s+='<text x="'+L+'" y="'+(H-8)+'" font-size="12" fill="#666">'+v[0].tarih+'</text>';
+  s+='<text x="'+(W-R)+'" y="'+(H-8)+'" text-anchor="end" font-size="12" fill="#666">'+v[v.length-1].tarih+'</text>';
+  s+='<path d="'+yol+'" fill="none" stroke="'+renk+'" stroke-width="2.5" stroke-linejoin="round"/>';
+  if(v.length<=40){
+    pts.forEach(function(p,i){
+      s+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="3.5" fill="'+renk+'"><title>'+v[i].tarih+': '+v[i].kur+'</title></circle>';
+    });
+  }
+  s+='</svg>';
+  graf.innerHTML=s;
+  var y=d.degisim_yuzde;
+  ozet.innerHTML='<b>'+d.birim+'</b>: '+d.baslangic_kur+' → <b>'+d.son_kur+'</b> <span style="color:'+renk+'">('+(y>=0?'+':'')+y+'%)</span>';
+}
+
+function yukle(){
+  secili();
+  ozet.textContent="Yükleniyor...";
+  graf.innerHTML="";
+  fetch("/api/doviz/"+kodSel.value+"/gecmis?periyot="+periyot)
+    .then(function(r){if(!r.ok)throw new Error("Hata "+r.status);return r.json()})
+    .then(ciz)
+    .catch(function(e){ozet.textContent="Veri alınamadı: "+e.message});
+}
+
+btns.forEach(function(b){
+  b.addEventListener("click",function(){periyot=b.getAttribute("data-p");yukle()});
+});
+kodSel.addEventListener("change",yukle);
+yukle();
+})();
 </script></body></html>"""
 
 
