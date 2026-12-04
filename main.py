@@ -1,5 +1,5 @@
 import os
-from datetime import datetime
+from datetime import datetime, date, timedelta
 
 import requests
 import yfinance as yf
@@ -296,3 +296,43 @@ def altin_getir(tur: str):
         raise
     except Exception as e:
         raise HTTPException(status_code=502, detail=str(e))
+
+
+PERIYOTLAR = {"haftalik": 7, "aylik": 30, "yillik": 365}
+
+@app.get("/api/doviz/{kod}/gecmis")
+def doviz_gecmis(kod: str, periyot: str = "aylik"):
+    gun = PERIYOTLAR.get(periyot)
+    if not gun:
+        raise HTTPException(status_code=400, detail="periyot: haftalik, aylik veya yillik")
+
+    kod = kod.upper()
+    bitis = date.today()
+    baslangic = bitis - timedelta(days=gun)
+
+    try:
+        r = requests.get(
+            f"https://api.frankfurter.app/{baslangic}..{bitis}",
+            params={"from": kod, "to": "TRY"},
+            timeout=10,
+        )
+        r.raise_for_status()
+        rates = r.json()["rates"]
+    except requests.RequestException as e:
+        raise HTTPException(status_code=502, detail=str(e))
+
+    veri = [{"tarih": t, "kur": round(v["TRY"], 4)} for t, v in sorted(rates.items())]
+    if not veri:
+        raise HTTPException(status_code=404, detail="Veri bulunamadı")
+
+    ilk, son = veri[0]["kur"], veri[-1]["kur"]
+    return {
+        "kod": kod,
+        "periyot": periyot,
+        "birim": f"{kod}/TRY",
+        "baslangic_kur": ilk,
+        "son_kur": son,
+        "degisim": round(son - ilk, 4),
+        "degisim_yuzde": round((son - ilk) / ilk * 100, 2),
+        "veri": veri,
+    }
