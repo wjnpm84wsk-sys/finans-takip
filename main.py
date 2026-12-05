@@ -256,13 +256,15 @@ yukle();
 </script>
 <section id="altingecmis" style="display:none;max-width:720px;margin:24px auto;padding:16px;background:#1e293b;color:#e2e8f0;border-radius:12px;border:1px solid #334155">
 <h2 style="margin:0 0 12px;font-size:18px">Altın Geçmişi</h2>
-<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
-<select id="a-tur" style="padding:8px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#e2e8f0;font-size:15px">
+<select id="a-tur" style="width:100%;padding:12px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:15px;margin-bottom:10px">
 <option value="gram">Gram Altın</option><option value="ceyrek">Çeyrek Altın</option><option value="yarim">Yarım Altın</option><option value="tam">Tam Altın</option><option value="ons">Ons (USD)</option>
 </select>
-<button data-p="haftalik" style="padding:8px 12px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#e2e8f0;font-size:15px">Haftalık</button>
-<button data-p="aylik" style="padding:8px 12px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#e2e8f0;font-size:15px">Aylık</button>
-<button data-p="yillik" style="padding:8px 12px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#e2e8f0;font-size:15px">Yıllık</button>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+<button data-p="1g" style="padding:10px 14px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#cbd5e1;font-size:14px">1 Gün</button>
+<button data-p="1h" style="padding:10px 14px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#cbd5e1;font-size:14px">1 Hafta</button>
+<button data-p="1a" style="padding:10px 14px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#cbd5e1;font-size:14px">1 Ay</button>
+<button data-p="3a" style="padding:10px 14px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#cbd5e1;font-size:14px">3 Ay</button>
+<button data-p="1y" style="padding:10px 14px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#cbd5e1;font-size:14px">1 Yıl</button>
 </div>
 <div id="a-ozet" style="font-size:15px;margin-bottom:8px"></div>
 <div id="a-grafik"></div>
@@ -275,7 +277,7 @@ var turSel=document.getElementById("a-tur");
 var btns=document.querySelectorAll("#altingecmis [data-p]");
 var ozet=document.getElementById("a-ozet");
 var graf=document.getElementById("a-grafik");
-var periyot="aylik",istek=0;
+var periyot="1a",istek=0;
 
 function fmt(n){return Number(n).toLocaleString("tr-TR",{minimumFractionDigits:2,maximumFractionDigits:2});}
 
@@ -283,8 +285,8 @@ function renkle(){
   btns.forEach(function(b){
     var a=b.getAttribute("data-p")===periyot;
     b.style.background=a?"#2563eb":"#0f172a";
-    b.style.borderColor=a?"#2563eb":"#475569";
-    b.style.color=a?"#fff":"#e2e8f0";
+    b.style.borderColor=a?"#2563eb":"#334155";
+    b.style.color=a?"#fff":"#cbd5e1";
   });
 }
 
@@ -506,6 +508,7 @@ def doviz_gecmis(kod: str, periyot: str = "aylik"):
 
 
 ALTIN_CARPAN = {"gram": 1.0, "ceyrek": 1.75, "yarim": 3.5, "tam": 7.0}
+ALTIN_PERIYOT = {"1g": 1, "1h": 7, "1a": 30, "3a": 90, "1y": 365}
 
 
 def _kapanis(sembol: str, period: str):
@@ -515,16 +518,16 @@ def _kapanis(sembol: str, period: str):
 
 
 @app.get("/api/altin/{tur}/gecmis")
-def altin_gecmis(tur: str, periyot: str = "aylik"):
+def altin_gecmis(tur: str, periyot: str = "1a"):
     tur = tur.lower()
-    gun = PERIYOTLAR.get(periyot)
+    gun = ALTIN_PERIYOT.get(periyot)
     if not gun:
-        raise HTTPException(status_code=400, detail="periyot: haftalik, aylik veya yillik")
+        raise HTTPException(status_code=400, detail="periyot: 1g, 1h, 1a, 3a veya 1y")
     if tur != "ons" and tur not in ALTIN_CARPAN:
         raise HTTPException(status_code=404, detail="Gecersiz tur")
 
     baslangic = date.today() - timedelta(days=gun)
-    period = "1y" if gun > 30 else "3mo"
+    period = "1y" if gun > 90 else "6mo"
 
     try:
         ons = _kapanis("GC=F", period)
@@ -538,7 +541,10 @@ def altin_gecmis(tur: str, periyot: str = "aylik"):
     except Exception as e:
         raise HTTPException(status_code=502, detail=str(e))
 
-    seri = seri[[d >= baslangic for d in seri.index]]
+    if periyot == "1g":
+        seri = seri.tail(2)
+    else:
+        seri = seri[[d >= baslangic for d in seri.index]]
     if seri.empty:
         raise HTTPException(status_code=404, detail="Veri bulunamadi")
 
