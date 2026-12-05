@@ -188,6 +188,7 @@ $("menu").addEventListener("click",e=>{
 <button data-p="aylik" style="padding:8px 12px;border-radius:8px;border:1px solid #ccc;background:#fff;font-size:15px">Aylık</button>
 <button data-p="yillik" style="padding:8px 12px;border-radius:8px;border:1px solid #ccc;background:#fff;font-size:15px">Yıllık</button>
 </div>
+<div id="g-kartlar" class="grid"></div>
 <div id="g-ozet" style="font-size:15px;margin-bottom:8px"></div>
 <div id="g-grafik"></div>
 </section>
@@ -235,12 +236,21 @@ function ciz(d){
   graf.innerHTML=s;
   var y=d.degisim_yuzde;
   ozet.innerHTML='<b>'+d.birim+'</b>: '+d.baslangic_kur+' → <b>'+d.son_kur+'</b> <span style="color:'+renk+'">('+(y>=0?'+':'')+y+'%)</span>';
+
+  var kc=document.getElementById("g-kartlar");
+  var ort=k.reduce(function(a,b){return a+b;},0)/k.length;
+  var rr=d.degisim>=0?"yesil":"kirmizi";
+  function f(n){return Number(n).toLocaleString("tr-TR",{minimumFractionDigits:4,maximumFractionDigits:4});}
+  function kart(e,x){return '<div class="kart"><small>'+e+'</small><b>₺'+f(x)+'</b></div>';}
+  kc.innerHTML='<div class="kart"><small>Güncel Kur</small><b>₺'+f(d.son_kur)+'</b><div class="'+rr+'">'+(d.degisim>=0?'▲':'▼')+' %'+Math.abs(y).toFixed(2).replace(".",",")+'</div></div>'
+   +kart('Açılış (dönem başı)',d.baslangic_kur)+kart('Kapanış',d.son_kur)+kart('Ortalama',ort)+kart('En Yüksek',Math.max.apply(null,k))+kart('En Düşük',Math.min.apply(null,k));
 }
 
 function yukle(){
   secili();
   ozet.textContent="Yükleniyor...";
   graf.innerHTML="";
+  document.getElementById("g-kartlar").innerHTML="";
   fetch("/api/doviz/"+kodSel.value+"/gecmis?periyot="+periyot)
     .then(function(r){if(!r.ok)throw new Error("Hata "+r.status);return r.json()})
     .then(ciz)
