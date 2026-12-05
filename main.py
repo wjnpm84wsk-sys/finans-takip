@@ -1,6 +1,7 @@
 import os
 from datetime import datetime, date, timedelta
 
+
 import requests
 import yfinance as yf
 from fastapi import FastAPI, HTTPException
