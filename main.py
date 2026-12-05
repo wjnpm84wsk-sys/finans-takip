@@ -266,6 +266,7 @@ yukle();
 <button data-p="3a" style="padding:10px 14px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#cbd5e1;font-size:14px">3 Ay</button>
 <button data-p="1y" style="padding:10px 14px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#cbd5e1;font-size:14px">1 Yıl</button>
 </div>
+<div id="a-kartlar" class="grid"></div>
 <div id="a-ozet" style="font-size:15px;margin-bottom:8px"></div>
 <div id="a-grafik"></div>
 <p style="color:#94a3b8;font-size:12px;margin:8px 0 0">Geçmiş veri, vadeli ons fiyatı ve USD/TRY kuruyla hesaplanır; piyasa/kuyumcu fiyatından farklı olabilir.</p>
@@ -318,6 +319,14 @@ function ciz(d){
   graf.innerHTML=s;
   var y=d.degisim_yuzde,sm=d.birim==="USD"?"$":"₺";
   ozet.innerHTML='<b>'+turSel.options[turSel.selectedIndex].text+'</b>: '+fmt(d.baslangic_kur)+' → <b>'+fmt(d.son_kur)+' '+sm+'</b> <span style="color:'+renk+'">('+(y>=0?'+':'')+fmt(y)+'%)</span>';
+
+  var kc=document.getElementById("a-kartlar");
+  var mn2=Math.min.apply(null,k),mx2=Math.max.apply(null,k);
+  var ort=k.reduce(function(a,b){return a+b;},0)/k.length;
+  var rr=d.degisim>=0?"yesil":"kirmizi";
+  function kart(e,x){return '<div class="kart"><small>'+e+'</small><b>'+sm+fmt(x)+'</b></div>';}
+  kc.innerHTML='<div class="kart"><small>Güncel Fiyat</small><b>'+sm+fmt(d.son_kur)+'</b><div class="'+rr+'">'+(d.degisim>=0?'▲':'▼')+' %'+fmt(Math.abs(d.degisim_yuzde))+'</div></div>'
+   +kart('Açılış (dönem başı)',d.baslangic_kur)+kart('Kapanış',d.son_kur)+kart('Ortalama',ort)+kart('En Yüksek',mx2)+kart('En Düşük',mn2);
 }
 
 function yukle(){
@@ -325,6 +334,7 @@ function yukle(){
   var no=++istek;
   ozet.textContent="Yükleniyor...";
   graf.innerHTML="";
+  document.getElementById("a-kartlar").innerHTML="";
   fetch("/api/altin/"+turSel.value+"/gecmis?periyot="+periyot)
     .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.detail||("Hata "+r.status));return j;});})
     .then(function(d){if(no===istek)ciz(d);})
@@ -517,6 +527,12 @@ def _kapanis(sembol: str, period: str):
     return h[~h.index.duplicated(keep="last")]
 
 
+def _gunici(sembol: str):
+    h = yf.Ticker(sembol).history(period="5d", interval="15m")["Close"].dropna()
+    h.index = h.index.tz_convert("Europe/Istanbul")
+    return h[~h.index.duplicated(keep="last")]
+
+
 @app.get("/api/altin/{tur}/gecmis")
 def altin_gecmis(tur: str, periyot: str = "1a"):
     tur = tur.lower()
@@ -526,29 +542,35 @@ def altin_gecmis(tur: str, periyot: str = "1a"):
     if tur != "ons" and tur not in ALTIN_CARPAN:
         raise HTTPException(status_code=404, detail="Gecersiz tur")
 
+    gunici = periyot == "1g"
     baslangic = date.today() - timedelta(days=gun)
     period = "1y" if gun > 90 else "6mo"
 
     try:
-        ons = _kapanis("GC=F", period)
+        ons = _gunici("GC=F") if gunici else _kapanis("GC=F", period)
         if tur == "ons":
             seri, birim = ons, "USD"
         else:
-            usd = _kapanis("TRY=X", period)
+            usd = _gunici("TRY=X") if gunici else _kapanis("TRY=X", period)
             df = pd.concat([ons, usd], axis=1, keys=["ons", "usd"]).sort_index().ffill().dropna()
             seri = df["ons"] / 31.1035 * df["usd"] * ALTIN_CARPAN[tur]
             birim = "TRY"
     except Exception as e:
         raise HTTPException(status_code=502, detail=str(e))
 
-    if periyot == "1g":
-        seri = seri.tail(2)
+    if seri.empty:
+        raise HTTPException(status_code=404, detail="Veri bulunamadi")
+
+    if gunici:
+        son_gun = seri.index[-1].date()
+        seri = seri[[d.date() == son_gun for d in seri.index]]
     else:
         seri = seri[[d >= baslangic for d in seri.index]]
     if seri.empty:
         raise HTTPException(status_code=404, detail="Veri bulunamadi")
 
-    veri = [{"tarih": d.strftime("%d.%m.%Y"), "kur": round(float(v), 2)} for d, v in seri.items()]
+    bicim = "%d.%m %H:%M" if gunici else "%d.%m.%Y"
+    veri = [{"tarih": d.strftime(bicim), "kur": round(float(v), 2)} for d, v in seri.items()]
     ilk, son = veri[0]["kur"], veri[-1]["kur"]
     return {
         "tur": tur,
